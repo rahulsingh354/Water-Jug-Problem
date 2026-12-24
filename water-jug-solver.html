@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Water Jug Solver</title>
+<meta name="claude:search" content="A water jug problem solver using state space search. Enter two jug capacities and a target, run BFS or DFS, and see each state transition with jug levels in a table. A classic AI search puzzle demo.">
+<style>
+:root{--bg:#f5f8fa;--fg:#14232e;--card:#fff;--line:#d5dfe6;--water:#1b7fc4;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101a21;--fg:#e6eef3;--card:#18252e;--line:#2d404c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101a21;--fg:#e6eef3;--card:#18252e;--line:#2d404c;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
+main{max-width:32rem;margin:auto;padding:1rem}
+.row{display:flex;gap:.5rem;margin-bottom:.75rem}
+label{flex:1;font-size:.85rem}
+input,button{box-sizing:border-box;width:100%;padding:.6rem;font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+button{cursor:pointer;font-weight:600}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+td,th{border-bottom:1px solid var(--line);padding:.4rem;text-align:left}
+.jug{display:inline-block;vertical-align:bottom;width:1.4rem;height:2.4rem;border:2px solid var(--fg);border-top:0;margin-right:.3rem;position:relative}
+.jug i{position:absolute;bottom:0;left:0;right:0;background:var(--water)}
+</style></head><body><main>
+<h1>Water Jug Solver</h1>
+<div class="row">
+<label>Jug A<input id="a" type="number" value="4" min="1" max="500"></label>
+<label>Jug B<input id="b" type="number" value="3" min="1" max="500"></label>
+<label>Target<input id="t" type="number" value="2" min="0" max="500"></label>
+</div>
+<div class="row">
+<label>Start in A<input id="sa" type="number" value="0" min="0"></label>
+<label>Start in B<input id="sb" type="number" value="0" min="0"></label>
+</div>
+<div class="row"><button id="bfs">Run BFS</button><button id="dfs">Run DFS</button></div>
+<p id="msg" role="status"></p>
+<div style="overflow-x:auto"><table id="out"></table></div>
+<h2>When is there a solution?</h2>
+<p>Starting with empty jugs, a target can be reached if it fits in the larger jug and is a multiple of the greatest common divisor of the two capacities (from Bézout’s identity). With water already in a jug, other amounts can become reachable.</p>
+<p><small>Background: Wikipedia, “Water pouring puzzle”.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function search(A,B,T,bfs,start){
+  const frontier=[start],parent=new Map([[String(start),null]]);
+  let head=0,expanded=0;
+  while(head<frontier.length){
+    const s=bfs?frontier[head++]:frontier.pop(),[a,b]=s;
+    expanded++;
+    if(a===T||b===T){
+      const path=[];let cur=s;
+      while(parent.get(String(cur))){const p=parent.get(String(cur));path.push([p.act,cur]);cur=p.prev}
+      path.push(['Start',cur]);
+      return{path:path.reverse(),expanded};
+    }
+    const x=Math.min(a,B-b),y=Math.min(b,A-a);
+    for(const [act,n] of [['Fill A',[A,b]],['Fill B',[a,B]],['Empty A',[0,b]],['Empty B',[a,0]],['Pour A → B',[a-x,b+x]],['Pour B → A',[a+y,b-y]]]){
+      if(!parent.has(String(n))){parent.set(String(n),{prev:s,act});frontier.push(n)}
+    }
+  }
+  return{path:null,expanded};
+}
+const jug=(v,c)=>`<span class="jug" aria-hidden="true"><i style="height:${v/c*100}%"></i></span>`;
+function run(bfs){
+  const [A,B,T,SA,SB]=['a','b','t','sa','sb'].map(i=>$(i).value===''?NaN:Number($(i).value));
+  $('out').innerHTML='';
+  if(![A,B,T,SA,SB].every(Number.isInteger)||A<1||B<1||T<0||A>500||B>500||SA<0||SB<0||SA>A||SB>B){
+    $('msg').textContent='Enter whole numbers: capacities 1 to 500, target 0 or more, starting water within capacity.';return;
+  }
+  const r=search(A,B,T,bfs,[SA,SB]),name=bfs?'BFS':'DFS';
+  if(!r.path){$('msg').textContent=`${name}: no solution (${r.expanded} states expanded).`;return}
+  $('msg').textContent=`${name}: ${r.path.length-1} moves, ${r.expanded} states expanded.`;
+  $('out').innerHTML='<tr><th>Step</th><th>Action</th><th>(A, B)</th><th>Jugs</th></tr>'+
+    r.path.map(([act,[a,b]],i)=>`<tr><td>${i}</td><td>${act}</td><td>(${a}, ${b})</td><td>${jug(a,A)}${jug(b,B)}</td></tr>`).join('');
+}
+$('bfs').onclick=()=>run(true);
+$('dfs').onclick=()=>run(false);
+run(true);
+</script></body></html>
